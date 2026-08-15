@@ -1,0 +1,1230 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>LumiRead — working prototype</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Atkinson+Hyperlegible:wght@400;700&family=Inter:wght@400;500;600;700&family=Open+Sans:wght@400;600&family=Noto+Sans:wght@400;600&family=Source+Sans+3:wght@400;600&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+<style>
+  @font-face {
+    font-family: 'OpenDyslexic';
+    font-weight: 400; font-style: normal; font-display: swap;
+    src: url('https://cdn.jsdelivr.net/fontsource/fonts/opendyslexic@latest/latin-400-normal.woff2') format('woff2');
+  }
+  :root {
+    --primary: #4F3DC4;
+    --primary-dark: #3C2DA0;
+    --bg: #F5F3FC;
+    --surface: #FFFFFF;
+    --surface-2: #EFECFA;
+    --text: #221E38;
+    --text-secondary: #6B6684;
+    --border: #E2DEF4;
+    --purple: #6C4CE0; --purple-bg: #EDE7FC;
+    --blue: #2F80ED; --blue-bg: #E5F0FE;
+    --green: #17A673; --green-bg: #E3F6EE;
+    --orange: #E8862E; --orange-bg: #FDECDC;
+    --pink: #E0459C; --pink-bg: #FCE6F2;
+    --gold-bg: #FCF1D2;
+    --radius-lg: 22px; --radius-md: 14px; --radius-sm: 10px;
+    --shadow: 0 12px 32px rgba(45,32,120,0.14);
+  }
+  [data-mode="dark"] {
+    --bg: #17142A; --surface: #211D3B; --surface-2: #2A2549;
+    --text: #EDEBFA; --text-secondary: #A8A3C7; --border: #34305A;
+    --shadow: 0 12px 32px rgba(0,0,0,0.5);
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; background: var(--bg); color: var(--text); font-family: 'Inter', sans-serif; -webkit-font-smoothing: antialiased; }
+  body { min-height: 100vh; display: flex; flex-direction: column; align-items: center; padding: 32px 16px 60px; }
+  h1,h2,h3,.display { font-family: 'Baloo 2', sans-serif; margin: 0; }
+  button { font-family: inherit; cursor: pointer; }
+  p { margin: 0; }
+  .stage-label { font-family:'Baloo 2',sans-serif; font-size:13px; letter-spacing:.04em; color:var(--text-secondary); text-transform:uppercase; margin-bottom:16px; }
+
+  .phone { width: 380px; max-width: 94vw; height: 800px; max-height: 88vh; background: var(--surface); border: 9px solid #1B1735; border-radius: 42px; box-shadow: var(--shadow); overflow: hidden; display: flex; flex-direction: column; position: relative; }
+  .screen { flex: 1; overflow-y: auto; display: none; flex-direction: column; }
+  .screen.active { display: flex; }
+
+  .head { background: var(--primary); color: #fff; padding: 16px 18px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+  .head-title { font-family:'Baloo 2',sans-serif; font-weight:700; font-size:17px; }
+  .icon-btn-flat { background: none; border: none; color: #fff; width: 30px; height: 30px; display: flex; align-items: center; justify-content: center; }
+  .icon-btn-flat svg { width: 22px; height: 22px; }
+
+  .content { padding: 18px 18px 18px; flex: 1; }
+
+  .mascot { width: 96px; height: 96px; margin: 4px auto 6px; display: block; }
+  .brandline { text-align: center; margin-bottom: 20px; }
+  .brandline .name { font-family:'Baloo 2',sans-serif; font-weight:800; font-size:30px; }
+  .brandline .name .lumi { color: var(--purple); }
+  .brandline .tag { font-weight:600; color: var(--purple); font-size:14px; margin-top:2px; }
+  .brandline .sub { color: var(--text-secondary); font-size:13px; margin-top:2px; }
+
+  .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-bottom: 14px; }
+  .hero-card { border-radius: var(--radius-lg); padding: 16px; cursor: pointer; border: none; text-align: left; }
+  .hero-card .ic { width: 42px; height: 42px; border-radius: 12px; display: flex; align-items: center; justify-content: center; margin-bottom: 10px; }
+  .hero-card .ic svg { width: 22px; height: 22px; color: #fff; }
+  .hero-card .t { font-family:'Baloo 2',sans-serif; font-weight:700; font-size:15px; color: var(--text); }
+  .hero-card .d { font-size:12px; color: var(--text-secondary); margin-top:4px; line-height:1.4; }
+
+  .grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; margin-bottom: 12px; }
+  .mini-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-md); padding: 14px 8px; text-align: center; }
+  .mini-card .ic { width: 38px; height: 38px; border-radius: 50%; display: flex; align-items: center; justify-content: center; margin: 0 auto 8px; }
+  .mini-card .ic svg { width: 18px; height: 18px; color: #fff; }
+  .mini-card .t { font-family:'Baloo 2',sans-serif; font-weight:600; font-size:12.5px; }
+  .mini-card .d { font-size:10.5px; color: var(--text-secondary); margin-top:3px; line-height:1.3; }
+
+  .share-banner { background: var(--gold-bg); border-radius: var(--radius-md); padding: 14px 16px; display: flex; align-items: center; gap: 12px; cursor: pointer; border: none; width: 100%; text-align: left; }
+  .share-banner .ic { width: 34px; height: 34px; border-radius: 10px; background: var(--pink-bg); display: flex; align-items: center; justify-content: center; flex-shrink: 0; }
+  .share-banner .ic svg { width: 18px; height: 18px; color: var(--pink); }
+  .share-banner .t { font-family:'Baloo 2',sans-serif; font-weight:700; font-size:14px; }
+  .share-banner .d { font-size:11.5px; color: var(--text-secondary); }
+
+  .bottombar { display: flex; border-top: 1px solid var(--border); background: var(--primary); padding: 8px 6px; justify-content: space-around; flex-shrink: 0; }
+  .tab { display: flex; flex-direction: column; align-items: center; gap: 3px; background: none; border: none; color: rgba(255,255,255,0.65); font-size: 11px; font-family:'Baloo 2',sans-serif; font-weight:600; padding: 6px 12px; border-radius: 10px; }
+  .tab.active { color: #fff; }
+  .tab svg { width: 20px; height: 20px; }
+
+  .cap-frame-wrap { flex: 1; margin: 14px 18px; border-radius: var(--radius-lg); overflow: hidden; position: relative; background: #12102A; display: flex; align-items: center; justify-content: center; min-height: 340px; }
+  .cap-frame-wrap img { width: 100%; height: 100%; object-fit: cover; opacity: 0.9; }
+  .cap-placeholder { color: rgba(255,255,255,0.6); font-size: 13px; text-align: center; padding: 20px; }
+  .pill { position: absolute; top: 14px; left: 50%; transform: translateX(-50%); background: rgba(0,0,0,0.6); color: #fff; font-size: 11.5px; padding: 6px 14px; border-radius: 20px; }
+  .corner { position: absolute; width: 26px; height: 26px; border: 3px solid var(--purple); }
+  .c-tl { top: 40px; left: 24px; border-right: none; border-bottom: none; border-radius: 6px 0 0 0; }
+  .c-tr { top: 40px; right: 24px; border-left: none; border-bottom: none; border-radius: 0 6px 0 0; }
+  .c-bl { bottom: 24px; left: 24px; border-right: none; border-top: none; border-radius: 0 0 0 6px; }
+  .c-br { bottom: 24px; right: 24px; border-left: none; border-top: none; border-radius: 0 0 6px 0; }
+  .cap-controls { background: #0F0D24; padding: 18px 26px 24px; display: flex; align-items: center; justify-content: space-between; flex-shrink: 0; }
+  .cap-side { display: flex; flex-direction: column; align-items: center; gap: 5px; color: rgba(255,255,255,0.75); font-size: 10.5px; background: none; border: none; }
+  .cap-side svg { width: 22px; height: 22px; }
+  .shutter { width: 62px; height: 62px; border-radius: 50%; background: var(--purple); border: 4px solid #fff; }
+  .scan-overlay { position: absolute; inset: 0; background: rgba(15,13,36,0.72); display: none; align-items: center; justify-content: center; flex-direction: column; gap: 12px; color: #fff; }
+  .scan-overlay.show { display: flex; }
+  .spinner { width: 40px; height: 40px; border-radius: 50%; border: 4px solid rgba(255,255,255,0.25); border-top-color: #fff; animation: spin 0.9s linear infinite; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+
+  .banner-ok { background: #E4F8ED; color: #17A673; border-radius: var(--radius-sm); padding: 10px 14px; font-size: 13px; font-weight: 600; display: flex; align-items: center; gap: 8px; margin-bottom: 14px; }
+  .banner-ok svg { width: 16px; height: 16px; flex-shrink: 0; }
+
+  .text-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px; margin-bottom: 14px; min-height: 140px; }
+  .icon-row { display: flex; justify-content: space-between; margin-bottom: 16px; }
+  .icon-col { display: flex; flex-direction: column; align-items: center; gap: 5px; background: none; border: none; color: var(--text-secondary); font-size: 10.5px; font-weight: 600; }
+  .icon-col svg { width: 19px; height: 19px; }
+  .icon-col.purple { color: var(--purple); }
+
+  .qa-card { background: var(--surface-2); border-radius: var(--radius-md); padding: 14px; }
+  .qa-title { font-family:'Baloo 2',sans-serif; font-weight:700; font-size:13px; margin-bottom:10px; }
+  .qa-row { display: flex; align-items: center; justify-content: space-between; padding: 8px 0; border-top: 1px solid var(--border); font-size: 13px; }
+  .qa-row:first-of-type { border-top: none; }
+  .qa-val { display: flex; align-items: center; gap: 8px; color: var(--text-secondary); font-weight: 600; }
+  .stepper { display: flex; align-items: center; gap: 8px; }
+  .stepper button { width: 24px; height: 24px; border-radius: 6px; border: 1px solid var(--border); background: var(--surface); font-weight: 700; }
+  .swrow { display: flex; gap: 7px; margin-top: 8px; flex-wrap: wrap; }
+  .swatch { width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--border); display: flex; align-items: center; justify-content: center; }
+  .swatch.selected { border-color: var(--purple); box-shadow: 0 0 0 2px var(--purple-bg); }
+  .swatch svg { width: 12px; height: 12px; }
+
+  .btn-cta { width: 100%; margin-top: 14px; background: var(--primary); color: #fff; border: none; border-radius: var(--radius-md); padding: 14px; font-family:'Baloo 2',sans-serif; font-weight:700; font-size: 14.5px; display: flex; align-items: center; justify-content: center; gap: 8px; }
+
+  .preview-box { border-radius: var(--radius-md); padding: 18px; margin-bottom: 18px; transition: background 0.2s ease; }
+  .preview-box .pt { font-weight: 700; margin-bottom: 8px; }
+  .field-label { font-size: 12.5px; color: var(--text-secondary); font-weight: 600; margin: 16px 0 8px; }
+  select.rich { width: 100%; padding: 11px 12px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface); color: var(--text); font-size: 14px; }
+  .size-row { display: flex; align-items: center; gap: 10px; }
+  .size-row .val { flex: 1; text-align: center; font-weight: 700; font-family:'Baloo 2',sans-serif; }
+  .size-row button { width: 34px; height: 34px; border-radius: 8px; border: 1px solid var(--border); background: var(--surface); font-weight: 700; font-size: 14px; }
+  input[type="range"] { width: 100%; accent-color: var(--purple); }
+  .range-lbl { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-secondary); margin-top: 2px; }
+
+  .disc { background: var(--surface-2); border: 1px dashed var(--border); border-radius: var(--radius-md); padding: 12px 14px; font-size: 12px; color: var(--text-secondary); line-height: 1.5; margin-top: 14px; }
+
+  .tts-wrap { flex: 1; display: flex; flex-direction: column; align-items: center; padding: 24px 22px; }
+  .tts-mascot { width: 130px; height: 130px; margin-bottom: 18px; }
+  .tts-card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius-lg); padding: 18px; width: 100%; margin-bottom: 20px; }
+  .tts-progress-wrap { width: 100%; margin-bottom: 6px; }
+  .tts-bar { width: 100%; height: 5px; background: var(--border); border-radius: 4px; overflow: hidden; }
+  .tts-fill { height: 100%; width: 0%; background: var(--purple); transition: width 0.3s linear; }
+  .tts-times { display: flex; justify-content: space-between; font-size: 11px; color: var(--text-secondary); margin-top: 5px; }
+  .tts-controls { display: flex; align-items: center; justify-content: space-between; width: 100%; margin-top: 8px; }
+  .tts-side { display: flex; flex-direction: column; align-items: center; gap: 4px; background: none; border: none; color: var(--text-secondary); font-size: 11px; font-weight: 600; }
+  .tts-side svg { width: 22px; height: 22px; }
+  .tts-play { width: 60px; height: 60px; border-radius: 50%; background: var(--purple); border: none; display: flex; align-items: center; justify-content: center; }
+  .tts-play svg { width: 24px; height: 24px; fill: #fff; }
+
+  .tabs2 { display: flex; gap: 8px; padding: 4px 18px 12px; overflow-x: auto; flex-shrink: 0; }
+  .filt { flex-shrink: 0; padding: 8px 16px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); font-size: 12.5px; font-weight: 600; color: var(--text-secondary); }
+  .filt.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  .hist-item { display: flex; gap: 12px; padding: 12px; border: 1px solid var(--border); border-radius: var(--radius-md); margin-bottom: 10px; align-items: center; }
+  .hist-thumb { width: 52px; height: 52px; border-radius: 10px; background: var(--surface-2); flex-shrink: 0; object-fit: cover; display: flex; align-items: center; justify-content: center; color: var(--text-secondary); }
+  .hist-thumb svg { width: 22px; height: 22px; }
+  .hist-body { flex: 1; min-width: 0; }
+  .hist-title { font-weight: 700; font-size: 13.5px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .hist-meta { font-size: 11px; color: var(--text-secondary); margin: 2px 0 6px; }
+  .hist-icons { display: flex; gap: 12px; }
+  .hist-icons button { background: none; border: none; color: var(--purple); display: flex; }
+  .hist-icons svg { width: 15px; height: 15px; }
+
+  .set-item { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .set-item:last-child { border-bottom: none; }
+  .set-label { font-weight: 600; font-size: 14px; }
+  .set-sub { font-size: 11.5px; color: var(--text-secondary); margin-top: 2px; }
+  .toggle { width: 44px; height: 26px; border-radius: 20px; background: var(--border); position: relative; border: none; flex-shrink: 0; }
+  .toggle.on { background: var(--purple); }
+  .toggle .dot { width: 20px; height: 20px; border-radius: 50%; background: #fff; position: absolute; top: 3px; left: 3px; transition: left 0.2s ease; }
+  .toggle.on .dot { left: 21px; }
+
+  .toast { position: absolute; left: 20px; right: 20px; bottom: 84px; background: #221E38; color: #fff; padding: 10px 14px; border-radius: 10px; font-size: 13px; text-align: center; opacity: 0; pointer-events: none; transition: opacity 0.25s ease; z-index: 20; }
+  .toast.show { opacity: 1; }
+  .back-icon { display: flex; align-items: center; gap: 10px; }
+  .caption { font-size: 13px; color: var(--text-secondary); margin-top: 14px; text-align: center; max-width: 380px; }
+
+  .qa-select { border: none; background: transparent; color: var(--text-secondary); font-weight: 600; font-size: 13px; max-width: 150px; text-align: right; }
+
+  .auth-wrap { flex: 1; display: flex; flex-direction: column; justify-content: center; padding: 26px 26px 34px; }
+  .auth-wrap input { width: 100%; padding: 12px 14px; border-radius: var(--radius-sm); border: 1px solid var(--border); background: var(--surface-2); color: var(--text); font-size: 14px; margin-bottom: 12px; }
+  .auth-skip { margin-top: 6px; background: none; border: none; color: var(--purple); font-weight: 700; font-size: 13px; width: 100%; text-align: center; padding: 8px; }
+
+  .drawer-backdrop { position: absolute; inset: 0; background: rgba(20,16,45,0.45); opacity: 0; pointer-events: none; transition: opacity 0.2s ease; z-index: 29; }
+  .drawer-backdrop.show { opacity: 1; pointer-events: auto; }
+  .drawer { position: absolute; top: 0; left: 0; bottom: 0; width: 78%; max-width: 300px; background: var(--surface); z-index: 30; transform: translateX(-100%); transition: transform 0.25s ease; box-shadow: 8px 0 24px rgba(0,0,0,0.2); display: flex; flex-direction: column; padding: 20px 16px; }
+  .drawer.open { transform: translateX(0); }
+  .drawer-profile { display: flex; align-items: center; gap: 12px; padding-bottom: 16px; border-bottom: 1px solid var(--border); margin-bottom: 10px; background: none; border-left: none; border-right: none; border-top: none; width: 100%; text-align: left; }
+  .drawer-avatar { width: 44px; height: 44px; border-radius: 50%; background: var(--purple); color: #fff; display: flex; align-items: center; justify-content: center; font-family:'Baloo 2',sans-serif; font-weight: 700; flex-shrink: 0; font-size: 16px; }
+  .drawer-name { font-weight: 700; font-size: 14px; color: var(--text); }
+  .drawer-sub { font-size: 11.5px; color: var(--text-secondary); }
+  .drawer-nav { display: flex; flex-direction: column; gap: 2px; flex: 1; }
+  .drawer-nav button { display: flex; align-items: center; gap: 12px; background: none; border: none; text-align: left; padding: 11px 8px; border-radius: 10px; font-size: 13.5px; font-weight: 600; color: var(--text); }
+  .drawer-nav button svg { width: 18px; height: 18px; color: var(--text-secondary); flex-shrink: 0; }
+  .drawer-auth { margin-top: auto; background: var(--purple-bg); color: var(--purple); border: none; border-radius: 10px; padding: 12px; font-weight: 700; font-size: 13px; }
+
+  .assess-option { width: 100%; text-align: left; background: var(--surface); border: 2px solid var(--border); border-radius: var(--radius-md); padding: 13px 16px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 3px; }
+  .assess-option.selected { border-color: var(--purple); background: var(--purple-bg); }
+  .ao-title { font-weight: 700; font-size: 14px; }
+  .ao-sub { font-size: 11.5px; color: var(--text-secondary); }
+</style>
+</head>
+<body data-mode="light">
+
+<p class="stage-label">LumiRead — working prototype, click through it</p>
+
+<div class="phone">
+
+  <!-- LOGIN -->
+  <div class="screen active" id="screen-login">
+    <div class="head">
+      <span class="head-title">Welcome</span>
+      <button class="icon-btn-flat" onclick="skipLogin()" aria-label="Skip" style="width:auto; font-family:'Baloo 2',sans-serif; font-weight:700; font-size:13px;">Skip</button>
+    </div>
+    <div class="auth-wrap">
+      <svg class="mascot" viewBox="0 0 100 100" style="width:74px; height:74px; margin-bottom:14px;">
+        <circle cx="50" cy="38" r="22" fill="#FFC72C"/>
+        <circle cx="41" cy="36" r="5" fill="#fff" stroke="#221E38" stroke-width="1.6"/>
+        <circle cx="59" cy="36" r="5" fill="#fff" stroke="#221E38" stroke-width="1.6"/>
+        <circle cx="41" cy="36" r="2" fill="#221E38"/>
+        <circle cx="59" cy="36" r="2" fill="#221E38"/>
+        <path d="M42 46q8 6 16 0" stroke="#221E38" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      </svg>
+      <h2 style="font-size:20px; margin-bottom:4px;" id="authTitle">Log in to LumiRead</h2>
+      <p style="color:var(--text-secondary); font-size:13px; margin-bottom:18px;">Sync your saved texts across devices.</p>
+      <input type="text" id="authName" placeholder="Full name" style="display:none;">
+      <input type="text" id="authEmail" placeholder="Email">
+      <input type="password" id="authPassword" placeholder="Password">
+      <button class="btn-cta" onclick="doLogin()" id="authSubmit">Log in</button>
+      <button class="auth-skip" onclick="toggleAuthMode()" id="authSwitch">New here? Create an account</button>
+      <button class="auth-skip" onclick="skipLogin()">Skip for now, continue as guest</button>
+    </div>
+  </div>
+
+  <!-- PROFILE -->
+  <div class="screen" id="screen-profile">
+    <div class="head">
+      <button class="icon-btn-flat" onclick="goTo('home')" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <span class="head-title">Profile</span>
+      <div style="width:30px;"></div>
+    </div>
+    <div class="content">
+      <div class="qa-card" style="display:flex; align-items:center; gap:14px; margin-bottom:16px;">
+        <div class="drawer-avatar" id="profileAvatar" style="width:56px; height:56px; font-size:20px;">G</div>
+        <div>
+          <div style="font-weight:700; font-size:16px;" id="profileName">Guest</div>
+          <div class="set-sub" id="profileEmail">Not logged in</div>
+        </div>
+      </div>
+      <div class="qa-card" style="margin-bottom:14px;">
+        <div class="qa-title" style="margin-bottom:6px;">Dyslexia screening</div>
+        <div id="profileAssessStatus" style="font-weight:700; font-size:14px;">Not assessed yet</div>
+        <div id="profileAssessDetail" class="set-sub" style="margin-top:3px; line-height:1.4;">Take the quick check to see your result here.</div>
+        <button class="btn-cta" style="margin-top:12px;" onclick="retakeAssessment()">Take Test</button>
+      </div>
+      <div class="set-item"><div><div class="set-label">Scans this session</div><div class="set-sub">Resets when you close the tab</div></div><span style="font-weight:700; color:var(--purple);" id="profileScans">0</span></div>
+      <div class="set-item"><div><div class="set-label">Saved texts</div><div class="set-sub">Kept in your history</div></div><span style="font-weight:700; color:var(--purple);" id="profileSaved">0</span></div>
+      <button class="btn-cta" id="profileAuthBtn" onclick="drawerAuthAction()" style="margin-top:18px;">Log in</button>
+      <div class="disc">Accounts aren't wired up yet in this prototype — this screen previews what will show once login is connected.</div>
+    </div>
+  </div>
+
+  <!-- ASSESSMENT INTRO -->
+  <div class="screen" id="screen-assessment-intro">
+    <div class="head"><span class="head-title">Quick reading check</span><div style="width:30px;"></div></div>
+    <div class="content" style="flex:1; display:flex; flex-direction:column; justify-content:center; text-align:center;">
+      <svg class="mascot" viewBox="0 0 100 100" style="width:76px; height:76px; margin:0 auto 14px;">
+        <circle cx="50" cy="38" r="22" fill="#FFC72C"/>
+        <circle cx="41" cy="36" r="5" fill="#fff" stroke="#221E38" stroke-width="1.6"/>
+        <circle cx="59" cy="36" r="5" fill="#fff" stroke="#221E38" stroke-width="1.6"/>
+        <circle cx="41" cy="36" r="2" fill="#221E38"/>
+        <circle cx="59" cy="36" r="2" fill="#221E38"/>
+        <path d="M42 46q8 6 16 0" stroke="#221E38" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+      </svg>
+      <h2 style="font-size:20px; margin-bottom:8px;">Before you start, a quick check</h2>
+      <p style="color:var(--text-secondary); font-size:13.5px; line-height:1.6; margin-bottom:18px;">This takes about 5 minutes. Have someone nearby read out each task, then pick how it went. It's not a diagnosis — just a gentle screening to help LumiRead set up well for you.</p>
+      <button class="btn-cta" onclick="startAssessment()">Start the check</button>
+      <button class="auth-skip" onclick="skipAssessment()">Skip for now</button>
+    </div>
+  </div>
+
+  <!-- ASSESSMENT QUESTION -->
+  <div class="screen" id="screen-assessment">
+    <div class="head">
+      <span class="head-title">Quick reading check</span>
+      <span id="assessStep" style="font-family:'Baloo 2',sans-serif; font-size:12.5px; font-weight:700;">1 / 7</span>
+    </div>
+    <div class="content">
+      <div class="qa-card" style="margin-bottom:18px;">
+        <div class="qa-title" id="assessTitle" style="font-size:15px; margin-bottom:8px;">Sense of left and right</div>
+        <p style="font-size:13px; color:var(--text-secondary); line-height:1.55;" id="assessInstruction"></p>
+      </div>
+      <p class="field-label" style="margin-top:0;">How did it go?</p>
+      <button class="assess-option" onclick="pickAssessment(0, this)">
+        <span class="ao-title">No trouble at all</span>
+        <span class="ao-sub">Answered right away, no mistakes</span>
+      </button>
+      <button class="assess-option" onclick="pickAssessment(0.5, this)">
+        <span class="ao-title">A little hesitation</span>
+        <span class="ao-sub">Paused, thought it over, or fixed a small slip</span>
+      </button>
+      <button class="assess-option" onclick="pickAssessment(1, this)">
+        <span class="ao-title">Real trouble</span>
+        <span class="ao-sub">Got it wrong, needed it repeated, or gave up</span>
+      </button>
+      <button class="btn-cta" id="assessNextBtn" style="display:none;" onclick="nextAssessment()">Next</button>
+    </div>
+  </div>
+
+  <!-- ASSESSMENT RESULT -->
+  <div class="screen" id="screen-assessment-result">
+    <div class="head"><span class="head-title">Your results</span><div style="width:30px;"></div></div>
+    <div class="content">
+      <div class="qa-card" style="text-align:center; padding:26px 16px;">
+        <div id="resultScore" style="font-family:'Baloo 2',sans-serif; font-weight:800; font-size:36px; color:var(--purple);">0.0<span style="font-size:16px; color:var(--text-secondary); font-weight:600;">/7</span></div>
+        <div class="tag" id="resultTag" style="margin-top:10px; font-size:13px; padding:5px 14px;">No signs found</div>
+      </div>
+      <p style="margin-top:18px; line-height:1.6; font-size:14px;" id="resultDesc"></p>
+      <div class="disc">This is a quick screening based on the Bangor Dyslexia Test protocol, not a medical diagnosis. A specialist can give you a full picture.</div>
+      <button class="btn-cta" onclick="finishAssessment()">Continue to LumiRead</button>
+    </div>
+  </div>
+
+  <!-- HOME -->
+  <div class="screen" id="screen-home">
+    <div class="head">
+      <button class="icon-btn-flat" onclick="openDrawer()" aria-label="Menu"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button>
+      <button class="icon-btn-flat" aria-label="Notifications"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg></button>
+    </div>
+    <div class="content" style="padding-top:6px;">
+      <svg class="mascot" viewBox="0 0 100 100">
+        <circle cx="50" cy="38" r="22" fill="#FFC72C"/>
+        <circle cx="41" cy="36" r="5" fill="#fff" stroke="#221E38" stroke-width="1.6"/>
+        <circle cx="59" cy="36" r="5" fill="#fff" stroke="#221E38" stroke-width="1.6"/>
+        <circle cx="41" cy="36" r="2" fill="#221E38"/>
+        <circle cx="59" cy="36" r="2" fill="#221E38"/>
+        <path d="M42 46q8 6 16 0" stroke="#221E38" stroke-width="1.8" fill="none" stroke-linecap="round"/>
+        <path d="M30 66l8-8h24l8 8v10a4 4 0 0 1-4 4H34a4 4 0 0 1-4-4Z" fill="var(--purple)"/>
+        <path d="M50 58v22" stroke="#fff" stroke-width="1.4"/>
+      </svg>
+      <div class="brandline">
+        <div class="name"><span class="lumi">Lumi</span>Read</div>
+        <div class="tag">Read. Listen. Learn.</div>
+        <div class="sub">Making every word accessible.</div>
+      </div>
+
+      <div class="row2">
+        <button class="hero-card" style="background:var(--purple-bg);" onclick="goTo('capture')">
+          <div class="ic" style="background:var(--purple);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg></div>
+          <div class="t">Capture text</div>
+          <div class="d">Use camera to capture text from image</div>
+        </button>
+        <button class="hero-card" style="background:var(--blue-bg);" onclick="triggerUpload()">
+          <div class="ic" style="background:var(--blue);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5.5-5.5-4 4L9 13l-6 6"/></svg></div>
+          <div class="t">Upload image</div>
+          <div class="d">Choose an image from your device</div>
+        </button>
+      </div>
+
+      <div class="grid3">
+        <div class="mini-card" onclick="quickListen()" style="cursor:pointer;">
+          <div class="ic" style="background:var(--purple);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M19 5a10 10 0 0 1 0 14M15.5 8.5a5 5 0 0 1 0 7"/></svg></div>
+          <div class="t">Text to speech</div>
+          <div class="d">Listen to the text</div>
+        </div>
+        <div class="mini-card" onclick="goTo('settings')" style="cursor:pointer;">
+          <div class="ic" style="background:var(--green);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h10M4 17h7"/></svg></div>
+          <div class="t">Reading settings</div>
+          <div class="d">Customize font, size and colors</div>
+        </div>
+        <div class="mini-card" onclick="goTo('history')" style="cursor:pointer;">
+          <div class="ic" style="background:var(--orange);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg></div>
+          <div class="t">History</div>
+          <div class="d">View your past scans</div>
+        </div>
+      </div>
+      <div class="grid3">
+        <div class="mini-card" onclick="goTo('history')" style="cursor:pointer;">
+          <div class="ic" style="background:var(--pink);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-6-4-6 4Z"/></svg></div>
+          <div class="t">Saved texts</div>
+          <div class="d">View and manage saved texts</div>
+        </div>
+        <div class="mini-card" onclick="printText()" style="cursor:pointer;">
+          <div class="ic" style="background:var(--blue);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-2M6 14h12v7H6z"/></svg></div>
+          <div class="t">Print</div>
+          <div class="d">Print extracted content</div>
+        </div>
+        <div class="mini-card" onclick="downloadText()" style="cursor:pointer;">
+          <div class="ic" style="background:var(--green);"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg></div>
+          <div class="t">Download</div>
+          <div class="d">Download as a text file</div>
+        </div>
+      </div>
+
+      <button class="share-banner" onclick="shareText()">
+        <div class="ic"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="2.3"/><circle cx="6" cy="12" r="2.3"/><circle cx="18" cy="19" r="2.3"/><path d="M8.1 10.8 15.9 6.2M8.1 13.2l7.8 4.6"/></svg></div>
+        <div style="flex:1;">
+          <div class="t">Share</div>
+          <div class="d">Share extracted text or file</div>
+        </div>
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg>
+      </button>
+    </div>
+    <div class="bottombar">
+      <button class="tab active" data-tab="home" onclick="goTo('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg>Home</button>
+      <button class="tab" data-tab="history" onclick="goTo('history')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg>History</button>
+      <button class="tab" data-tab="settings-app" onclick="goTo('settings-app')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.6V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.6 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.6 1Z"/></svg>Settings</button>
+    </div>
+  </div>
+
+  <!-- CAPTURE -->
+  <div class="screen" id="screen-capture">
+    <div class="head">
+      <div class="back-icon">
+        <button class="icon-btn-flat" onclick="goTo('home')" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <span class="head-title">Capture text</span>
+      </div>
+      <button class="icon-btn-flat" aria-label="Flash"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M13 2 4 14h6l-1 8 9-12h-6l1-8Z"/></svg></button>
+    </div>
+    <div class="cap-frame-wrap" id="capFrame">
+      <div class="pill">Position the text within the frame</div>
+      <div class="corner c-tl"></div><div class="corner c-tr"></div><div class="corner c-bl"></div><div class="corner c-br"></div>
+      <img id="capPreview" style="display:none;">
+      <p class="cap-placeholder" id="capPlaceholder">Tap the shutter button below,<br>or choose from gallery</p>
+      <div class="scan-overlay" id="scanOverlay">
+        <div class="spinner"></div>
+        <p style="font-family:'Baloo 2',sans-serif; font-weight:600;">Reading your text…</p>
+      </div>
+    </div>
+    <div class="cap-controls">
+      <button class="cap-side" onclick="galleryInput.click()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="3" y="4" width="18" height="16" rx="3"/><circle cx="9" cy="10" r="2"/><path d="M21 17l-5.5-5.5-4 4L9 13l-6 6"/></svg>Gallery</button>
+      <button class="shutter" onclick="cameraInput.click()" aria-label="Capture"></button>
+      <button class="cap-side" onclick="showToast('Auto-detect is on')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 8V6a2 2 0 0 1 2-2h2M4 16v2a2 2 0 0 0 2 2h2M20 8V6a2 2 0 0 0-2-2h-2M20 16v2a2 2 0 0 1-2 2h-2"/><circle cx="12" cy="12" r="3.2"/></svg>Auto</button>
+    </div>
+    <input type="file" id="cameraInput" accept="image/*" capture="environment" style="display:none;" onchange="handleImage(this.files[0])">
+    <input type="file" id="galleryInput" accept="image/*" style="display:none;" onchange="handleImage(this.files[0])">
+  </div>
+
+  <!-- EXTRACTED TEXT -->
+  <div class="screen" id="screen-extracted">
+    <div class="head">
+      <div class="back-icon">
+        <button class="icon-btn-flat" onclick="goTo('home')" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <span class="head-title">Extracted text</span>
+      </div>
+      <button class="icon-btn-flat" onclick="quickListen()" aria-label="Listen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
+    </div>
+    <div class="content">
+      <div class="banner-ok"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M20 6 9 17l-5-5"/></svg>Text extracted successfully</div>
+      <div class="text-card"><p id="extractedText" contenteditable="true" spellcheck="false" oninput="onExtractedEdit()" style="white-space:pre-wrap; outline:none;">Once there was a boy who loved books. He would read them every day and learn new things.</p></div>
+      <p class="caption" style="margin-top:-8px; margin-bottom:14px; text-align:left;">Tap the text above to correct anything the scan got wrong.</p>
+      <div class="icon-row">
+        <button class="icon-col purple" onclick="quickListen()"><svg id="listenIcon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>Listen</button>
+        <button class="icon-col" onclick="copyText()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="12" height="12" rx="2"/><path d="M5 15V5a2 2 0 0 1 2-2h10"/></svg>Copy</button>
+        <button class="icon-col" onclick="saveText()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 3h12v18l-6-4-6 4Z"/></svg>Save</button>
+        <button class="icon-col" onclick="shareText()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="18" cy="5" r="2.3"/><circle cx="6" cy="12" r="2.3"/><circle cx="18" cy="19" r="2.3"/><path d="M8.1 10.8 15.9 6.2M8.1 13.2l7.8 4.6"/></svg>Share</button>
+        <button class="icon-col" onclick="printText()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 9V3h12v6M6 18H4a1 1 0 0 1-1-1v-5a1 1 0 0 1 1-1h16a1 1 0 0 1 1 1v5a1 1 0 0 1-1 1h-2M6 14h12v7H6z"/></svg>Print</button>
+        <button class="icon-col" onclick="downloadText()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5M5 21h14"/></svg>Download</button>
+      </div>
+      <div class="qa-card">
+        <div class="qa-title">Reading settings (quick access)</div>
+        <div class="qa-row"><span>Font</span><select class="qa-select" id="qaFontSelect" onchange="syncFont(this.value)"></select></div>
+        <div class="qa-row"><span>Font size</span><div class="stepper"><button onclick="changeSize(-2)">−</button><span id="qaSizeVal">20</span><button onclick="changeSize(2)">+</button></div></div>
+        <div class="qa-row" style="align-items:flex-start;"><span>Text color</span></div>
+        <div class="swrow" id="qaColorRow"></div>
+      </div>
+      <button class="btn-cta" onclick="goTo('settings')">Customize reading settings<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 6l6 6-6 6"/></svg></button>
+    </div>
+  </div>
+
+  <!-- READING SETTINGS -->
+  <div class="screen" id="screen-settings">
+    <div class="head">
+      <div class="back-icon">
+        <button class="icon-btn-flat" onclick="goTo('extracted')" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <span class="head-title">Reading settings</span>
+      </div>
+      <div style="width:30px;"></div>
+    </div>
+    <div class="content">
+      <div class="field-label" style="margin-top:0;">Preview</div>
+      <div class="preview-box" id="previewBox">
+        <p style="font-weight:700; font-size:16px;" id="previewTitle">The Boy Who Loved to Read</p>
+        <p id="previewBody">Once there was a boy who loved books. He would read them every day and learn new things.</p>
+      </div>
+
+      <div class="field-label">Font style</div>
+      <select class="rich" id="fontSelect" onchange="applyReadingStyle(); persistPreferences();">
+        <option value="'Atkinson Hyperlegible', sans-serif">Atkinson Hyperlegible</option>
+        <option value="'OpenDyslexic', sans-serif">OpenDyslexic</option>
+        <option value="'Baloo 2', sans-serif">Baloo 2 (Lexend-style)</option>
+        <option value="'Inter', sans-serif">Inter</option>
+        <option value="'Open Sans', sans-serif">Open Sans</option>
+        <option value="'Noto Sans', sans-serif">Noto Sans</option>
+        <option value="'Source Sans 3', sans-serif">Source Sans 3</option>
+        <option value="Arial, sans-serif">Arial</option>
+        <option value="Verdana, sans-serif">Verdana</option>
+        <option value="'Comic Sans MS', sans-serif">Comic Sans MS</option>
+      </select>
+
+      <div class="field-label">Font size</div>
+      <div class="size-row"><button onclick="changeSize(-2)">A−</button><span class="val" id="sizeVal">20</span><button onclick="changeSize(2)">A+</button></div>
+
+      <div class="field-label">Text color</div>
+      <div class="swrow" id="textColorRow"></div>
+
+      <div class="field-label">Background color</div>
+      <div class="swrow" id="bgColorRow"></div>
+
+      <div class="field-label">Letter spacing</div>
+      <input type="range" min="0" max="4" step="0.5" value="0" id="letterSlider" oninput="applyReadingStyle()" onchange="persistPreferences()">
+      <div class="range-lbl"><span>A−</span><span>A+</span></div>
+
+      <div class="field-label">Line spacing</div>
+      <input type="range" min="1.3" max="2.4" step="0.1" value="1.7" id="lineSlider" oninput="applyReadingStyle()" onchange="persistPreferences()">
+      <div class="range-lbl"><span>A−</span><span>A+</span></div>
+
+      <div class="disc">These preferences apply to every scan and are remembered for your reading session.</div>
+    </div>
+  </div>
+
+  <!-- TEXT TO SPEECH -->
+  <div class="screen" id="screen-tts">
+    <div class="head">
+      <div class="back-icon">
+        <button class="icon-btn-flat" onclick="goTo('extracted')" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+        <span class="head-title">Text to speech</span>
+      </div>
+      <div style="width:30px;"></div>
+    </div>
+    <div class="tts-wrap">
+      <svg class="tts-mascot" viewBox="0 0 100 100">
+        <circle cx="50" cy="42" r="26" fill="#F2C79A"/>
+        <path d="M24 40a26 26 0 0 1 52 0v6H24Z" fill="#221E38"/>
+        <circle cx="41" cy="44" r="2.4" fill="#221E38"/>
+        <circle cx="59" cy="44" r="2.4" fill="#221E38"/>
+        <path d="M42 54q8 5 16 0" stroke="#221E38" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+        <path d="M18 40a32 32 0 0 1 64 0" stroke="var(--purple)" stroke-width="6" fill="none" stroke-linecap="round"/>
+        <circle cx="18" cy="44" r="8" fill="var(--purple)"/>
+        <circle cx="82" cy="44" r="8" fill="var(--purple)"/>
+        <path d="M24 76h52v14a4 4 0 0 1-4 4H28a4 4 0 0 1-4-4Z" fill="var(--purple)"/>
+      </svg>
+      <div class="tts-card">
+        <p style="font-weight:700; margin-bottom:6px;" id="ttsTitle">Now reading</p>
+        <p id="ttsText" style="font-size:13.5px; color:var(--text-secondary); max-height:90px; overflow-y:auto;">Once there was a boy who loved books. He would read them every day and learn new things.</p>
+      </div>
+      <div class="tts-progress-wrap">
+        <div class="tts-bar"><div class="tts-fill" id="ttsFill"></div></div>
+        <div class="tts-times"><span id="ttsElapsed">00:00</span><span id="ttsTotal">00:00</span></div>
+      </div>
+      <div class="tts-controls">
+        <button class="tts-side" onclick="setSpeed()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="13" r="8"/><path d="M12 9v4l3 2M9 3h6"/></svg><span id="speedLabel">1.0x</span></button>
+        <button class="tts-side" onclick="skip(-10)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 12a9 9 0 1 0 3-6.7M3 5v5h5"/></svg>10</button>
+        <button class="tts-play" id="ttsPlayBtn" onclick="toggleSpeech()"><svg id="ttsPlayIcon" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg></button>
+        <button class="tts-side" onclick="skip(10)"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M21 12a9 9 0 1 1-3-6.7M21 5v5h-5"/></svg>10</button>
+        <button class="tts-side" onclick="cycleVoice()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 10v1a7 7 0 0 0 14 0v-1M12 18v4"/></svg><span id="voiceLabel">Voice</span></button>
+      </div>
+      <button class="auth-skip" style="margin-top:16px; text-decoration:underline;" onclick="stopSpeech()">Stop reading</button>
+    </div>
+  </div>
+
+  <!-- HISTORY -->
+  <div class="screen" id="screen-history">
+    <div class="head">
+      <button class="icon-btn-flat" onclick="goTo('home')" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <span class="head-title">History</span>
+      <div style="width:30px;"></div>
+    </div>
+    <div class="tabs2">
+      <button class="filt active" data-filt="All" onclick="filterHistory('All', this)">All</button>
+      <button class="filt" data-filt="Images" onclick="filterHistory('Images', this)">Images</button>
+      <button class="filt" data-filt="Texts" onclick="filterHistory('Texts', this)">Texts</button>
+      <button class="filt" data-filt="Audio" onclick="filterHistory('Audio', this)">Audio</button>
+    </div>
+    <div class="content" style="padding-top:0;" id="historyList"></div>
+    <div class="bottombar">
+      <button class="tab" data-tab="home" onclick="goTo('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg>Home</button>
+      <button class="tab active" data-tab="history" onclick="goTo('history')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg>History</button>
+      <button class="tab" data-tab="settings-app" onclick="goTo('settings-app')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.9 1.7 1.7 0 0 0-1.6-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.9.3H9a1.7 1.7 0 0 0 1-1.6V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.9V9a1.7 1.7 0 0 0 1.6 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.6 1Z"/></svg>Settings</button>
+    </div>
+  </div>
+
+  <!-- APP SETTINGS -->
+  <div class="screen" id="screen-settings-app">
+    <div class="head">
+      <button class="icon-btn-flat" onclick="goTo('home')" aria-label="Back"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 18l-6-6 6-6"/></svg></button>
+      <span class="head-title">Settings</span>
+      <div style="width:30px;"></div>
+    </div>
+    <div class="content">
+      <div class="set-item">
+        <div><div class="set-label">Dark mode</div><div class="set-sub">Easier on the eyes in low light</div></div>
+        <button class="toggle" id="darkToggle" onclick="toggleMode()"><span class="dot"></span></button>
+      </div>
+      <div class="set-item">
+        <div><div class="set-label">Auto-delete images</div><div class="set-sub">Photos are removed right after scanning</div></div>
+        <button class="toggle on"><span class="dot"></span></button>
+      </div>
+      <div class="set-item">
+        <div><div class="set-label">Saved text retention</div><div class="set-sub">Extracted text is kept for a limited time</div></div>
+        <span style="font-weight:700; color:var(--purple); font-size:13px;">7 days</span>
+      </div>
+      <div class="set-item">
+        <div><div class="set-label">Default reading font</div><div class="set-sub">Used for every new scan</div></div>
+        <span style="font-weight:700; color:var(--purple); font-size:13px;" id="defaultFontLabel">Atkinson</span>
+      </div>
+      <div class="disc">LumiRead deletes every uploaded photo automatically once text has been extracted. Extracted text stays in your history for a limited time so you can revisit or download it before it's removed.</div>
+    </div>
+  </div>
+
+  <div class="drawer-backdrop" id="drawerBackdrop" onclick="closeDrawer()"></div>
+  <div class="drawer" id="drawer">
+    <button class="drawer-profile" onclick="drawerGo('profile')">
+      <div class="drawer-avatar" id="drawerAvatar">G</div>
+      <div>
+        <div class="drawer-name" id="drawerName">Guest</div>
+        <div class="drawer-sub" id="drawerSub">Tap to log in</div>
+      </div>
+    </button>
+    <nav class="drawer-nav">
+      <button onclick="drawerGo('home')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 11l9-7 9 7M5 10v10h5v-6h4v6h5V10"/></svg>Home</button>
+      <button onclick="drawerGo('capture')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M23 19a2 2 0 0 1-2 2H3a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h4l2-3h6l2 3h4a2 2 0 0 1 2 2Z"/><circle cx="12" cy="13" r="4"/></svg>Capture text</button>
+      <button onclick="drawerGo('history')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l4 2"/></svg>History</button>
+      <button onclick="drawerGo('settings')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 7h16M4 12h10M4 17h7"/></svg>Reading settings</button>
+      <button onclick="drawerGo('tts')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg>Text to speech</button>
+      <button onclick="drawerGo('settings-app')"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.9-.3"/></svg>App settings</button>
+    </nav>
+    <button class="drawer-auth" id="drawerAuthBtn" onclick="drawerAuthAction()">Log in / sign up</button>
+  </div>
+
+  <div class="toast" id="toast"></div>
+</div>
+
+<p class="caption" id="hint">Tap "Capture text" or "Upload image" — this runs real on-device OCR, so the first scan may take a few seconds while the recognition engine loads.</p>
+
+<script>
+// --- Streamlit custom-component v1 bootstrap -------------------------------
+// This app is mounted via components.declare_component(), so state comes in
+// as postMessage "streamlit:render" events (in event.data.args.state),
+// not as a string baked into the page. We also have to send
+// "streamlit:componentReady" once on load and "streamlit:setFrameHeight"
+// whenever our height changes, or Streamlit will never show the iframe.
+window.__LUMIREAD_STATE__ = null;
+window.__lumiReadyForRender = false;
+window.__pendingRenderState = false;
+
+function lumiPostToStreamlit(msg) {
+  try {
+    window.parent.postMessage(Object.assign({ isStreamlitMessage: true }, msg), '*');
+  } catch (e) { console.error('LumiRead: could not reach the Streamlit backend', e); }
+}
+
+function notifyStreamlitHeight() {
+  lumiPostToStreamlit({
+    type: 'streamlit:setFrameHeight',
+    height: document.documentElement.scrollHeight
+  });
+}
+
+window.addEventListener('message', function (event) {
+  const msg = event.data;
+  if (!msg || msg.type !== 'streamlit:render') return;
+  window.__LUMIREAD_STATE__ = (msg.args && msg.args.state) || {};
+  if (window.__lumiReadyForRender && typeof window.__lumiApplyState === 'function') {
+    window.__lumiApplyState();
+  } else {
+    window.__pendingRenderState = true;
+  }
+  notifyStreamlitHeight();
+});
+
+window.addEventListener('resize', notifyStreamlitHeight);
+
+lumiPostToStreamlit({ type: 'streamlit:componentReady', apiVersion: 1 });
+notifyStreamlitHeight();
+</script>
+<script>
+const cameraInput = document.getElementById('cameraInput');
+const galleryInput = document.getElementById('galleryInput');
+let currentText = "Once there was a boy who loved books. He would read them every day and learn new things.";
+let speaking = false, paused = false;
+let history = [
+  { title: 'Science worksheet', text: 'Label the diagram: leaf, stem, roots, flower. Plants make food using sunlight, water and carbon dioxide.', type: 'Images', when: '2 days ago' },
+  { title: 'School notice — trip form', text: 'Permission slip for the museum trip on Friday. Please return signed by Wednesday.', type: 'Texts', when: '5 days ago' }
+];
+let currentFilter = 'All';
+
+const textColors = ['#221E38','#FFFFFF','#7A5A1E','#B8860B','#1F6E4A','#1F5FA8','#B03A6E'];
+const bgColors = ['#FFFFFF','#FBE3C8','#221E38','#FDE9A8','#DFF3E4','#DCEBFB'];
+let readState = { color: textColors[0], bg: bgColors[3], colorIdx: 0, bgIdx: 3 };
+
+function buildSwatches() {
+  const tRow = document.getElementById('textColorRow');
+  const qRow = document.getElementById('qaColorRow');
+  const bRow = document.getElementById('bgColorRow');
+  tRow.innerHTML = ''; qRow.innerHTML = ''; bRow.innerHTML = '';
+  textColors.forEach((c, i) => {
+    const mk = () => {
+      const b = document.createElement('button');
+      b.className = 'swatch' + (i === readState.colorIdx ? ' selected' : '');
+      b.style.background = c;
+      b.setAttribute('aria-label', 'Text color');
+      b.onclick = () => { readState.colorIdx = i; readState.color = c; applyReadingStyle(); buildSwatches(); persistPreferences(); };
+      if (i === readState.colorIdx) b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="' + (c === '#FFFFFF' ? '#221E38' : '#fff') + '" stroke-width="3"><path d="M5 13l4 4L19 7"/></svg>';
+      return b;
+    };
+    tRow.appendChild(mk());
+    qRow.appendChild(mk());
+  });
+  bgColors.forEach((c, i) => {
+    const b = document.createElement('button');
+    b.className = 'swatch' + (i === readState.bgIdx ? ' selected' : '');
+    b.style.background = c;
+    b.setAttribute('aria-label', 'Background color');
+    b.onclick = () => { readState.bgIdx = i; readState.bg = c; applyReadingStyle(); buildSwatches(); persistPreferences(); };
+    if (i === readState.bgIdx) b.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="' + (c === '#FFFFFF' || c === '#FDE9A8' ? '#221E38' : '#fff') + '" stroke-width="3"><path d="M5 13l4 4L19 7"/></svg>';
+    bRow.appendChild(b);
+  });
+}
+buildSwatches();
+
+function persistPreferences() {
+  if (!loggedIn) return;
+  sendEvent({
+    type: 'SAVE_PREFERENCES',
+    font_family: document.getElementById('fontSelect').value,
+    font_size: parseInt(document.getElementById('sizeVal').textContent, 10),
+    line_spacing: parseFloat(document.getElementById('lineSlider').value),
+    letter_spacing: parseFloat(document.getElementById('letterSlider').value),
+    background_color: readState.bg,
+    text_color: readState.color,
+    dark_mode: document.body.getAttribute('data-mode') === 'dark' ? 1 : 0,
+    current_screen: currentScreenName()
+  });
+}
+
+function goTo(name) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  document.getElementById('screen-' + name).classList.add('active');
+  document.querySelectorAll('.tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  const hints = {
+    login: 'Log in, or skip to continue as a guest — this screen is a preview and isn\'t wired up yet.',
+    profile: 'Account summary — log in isn\'t functional yet in this prototype.',
+    home: 'Tap "Capture text" or "Upload image" — real on-device OCR runs in your browser.',
+    capture: 'Tap the purple shutter, or use gallery, to pick a photo of any text.',
+    extracted: 'Listen, copy, save, share, print or download the text that was recognised.',
+    settings: 'Every change here previews live and applies to your reading screens.',
+    tts: 'This plays real text-to-speech using your browser\'s voices.',
+    history: 'Everything you have scanned, filterable by type.',
+    'settings-app': 'App-wide preferences and the data retention policy.',
+    'assessment-intro': 'A short screening that runs right after signing up.',
+    assessment: 'Pick the option that best matches how it went.',
+    'assessment-result': 'A quick screening result, not a diagnosis.'
+  };
+  document.getElementById('hint').textContent = hints[name] || '';
+  if (name === 'history') renderHistory();
+  if (name === 'profile') updateProfileUI();
+  if (name !== 'tts' && speaking) toggleSpeech();
+  closeDrawer();
+}
+
+let loggedIn = false;
+let currentUser = { name: 'Guest', email: 'Not logged in' };
+let isSignup = false;
+
+function currentScreenName() {
+  const el = document.querySelector('.screen.active');
+  return el ? el.id.replace('screen-', '') : 'home';
+}
+function sendEvent(data) {
+  lumiPostToStreamlit({ type: 'streamlit:setComponentValue', value: data, dataType: 'json' });
+}
+
+function doLogin() {
+  const name = document.getElementById('authName').value.trim() || 'Guest';
+  const email = document.getElementById('authEmail').value.trim();
+  if (!email) { showToast('Enter an email to continue'); return; }
+  showToast(isSignup ? 'Creating your account…' : 'Signing in…');
+  sendEvent({ type: 'REGISTER_USER', name: name, email: email, current_screen: 'login' });
+}
+function skipLogin() {
+  loggedIn = false;
+  currentUser = { name: 'Guest', email: 'Not logged in' };
+  updateProfileUI();
+  goTo('home');
+}
+function toggleAuthMode() {
+  isSignup = !isSignup;
+  document.getElementById('authName').style.display = isSignup ? 'block' : 'none';
+  document.getElementById('authTitle').textContent = isSignup ? 'Create your LumiRead account' : 'Log in to LumiRead';
+  document.getElementById('authSubmit').textContent = isSignup ? 'Create account' : 'Log in';
+  document.getElementById('authSwitch').textContent = isSignup ? 'Already have an account? Log in' : 'New here? Create an account';
+}
+
+const assessSubtests = [
+  { title: 'Sense of left and right', instruction: 'Ask them to do these three things: show you their left ear, touch their right ear with their left hand, then point to your left eye with their right hand.' },
+  { title: 'Repeating tricky words', instruction: 'Say each word out loud, one at a time, and ask them to repeat it right back to you: "preliminary", "philosophical", "statistical".' },
+  { title: 'Quick subtraction', instruction: 'Ask them to work these out in their head, no paper or phone: 9 minus 2, 19 minus 7, 24 minus 2, 52 minus 9, 44 minus 7.' },
+  { title: 'Times tables', instruction: 'Ask them to say the 7 times table out loud, from 7 times 1 up to 7 times 12.' },
+  { title: 'Months of the year', instruction: 'Ask them to say the months of the year in order. Then ask them to say the months again, but backwards, starting from December.' },
+  { title: 'Repeating numbers', instruction: 'Read this out loud at a steady pace and ask them to repeat it back in the same order: "4, 8, 7". Then read "3, 2, 6" and ask them to say it back in reverse order.' },
+  { title: 'Letters b and d, and family history', instruction: 'Ask if they ever mix up the letters "b" and "d" when reading or writing. Then ask if reading or spelling has ever been hard for anyone close in their family.' }
+];
+let assessIdx = 0;
+let assessScores = [];
+
+function startAssessment() {
+  assessIdx = 0;
+  assessScores = [];
+  renderAssessment();
+  goTo('assessment');
+}
+function skipAssessment() { goTo('home'); }
+
+function renderAssessment() {
+  const s = assessSubtests[assessIdx];
+  document.getElementById('assessTitle').textContent = s.title;
+  document.getElementById('assessInstruction').textContent = s.instruction;
+  document.getElementById('assessStep').textContent = (assessIdx + 1) + ' / ' + assessSubtests.length;
+  document.querySelectorAll('.assess-option').forEach(b => b.classList.remove('selected'));
+  document.getElementById('assessNextBtn').style.display = 'none';
+}
+function pickAssessment(val, el) {
+  document.querySelectorAll('.assess-option').forEach(b => b.classList.remove('selected'));
+  el.classList.add('selected');
+  assessScores[assessIdx] = val;
+  const btn = document.getElementById('assessNextBtn');
+  btn.style.display = 'flex';
+  btn.textContent = assessIdx === assessSubtests.length - 1 ? 'See my result' : 'Next';
+}
+function nextAssessment() {
+  if (assessScores[assessIdx] === undefined) return;
+  if (assessIdx < assessSubtests.length - 1) {
+    assessIdx++;
+    renderAssessment();
+    goTo('assessment');
+  } else {
+    showAssessmentResult();
+  }
+}
+let lastAssessment = null;
+
+function severityFor(score) {
+  if (score <= 1.0) return { tag: 'No signs found', color: '#17A673', desc: 'Everything went smoothly across the tasks today. No signs of dyslexia showed up.' };
+  if (score <= 2.5) return { tag: 'Mild signs', color: '#E8862E', desc: 'A few small hiccups came up here and there, but nothing major. It might be worth keeping an eye on things.' };
+  if (score <= 4.5) return { tag: 'Moderate signs', color: '#D9622E', desc: 'Some clear patterns showed up in a few areas today. It could help to talk to a reading specialist.' };
+  return { tag: 'Strong signs', color: '#C4406B', desc: 'Signs showed up across most of the tasks today. We would recommend a full evaluation with a specialist.' };
+}
+function showAssessmentResult() {
+  const total = assessScores.reduce((a, b) => a + b, 0);
+  const sev = severityFor(total);
+  lastAssessment = { score: total, tag: sev.tag, color: sev.color, desc: sev.desc };
+  document.getElementById('resultScore').innerHTML = total.toFixed(1) + '<span style="font-size:16px; color:var(--text-secondary); font-weight:600;">/7</span>';
+  document.getElementById('resultTag').textContent = sev.tag;
+  document.getElementById('resultTag').style.color = sev.color;
+  document.getElementById('resultDesc').textContent = sev.desc;
+  updateProfileUI();
+  if (loggedIn) {
+    sendEvent({
+      type: 'SUBMIT_ASSESSMENT',
+      q1: assessScores[0], q2: assessScores[1], q3: assessScores[2], q4: assessScores[3],
+      q5: assessScores[4], q6: assessScores[5], q7: assessScores[6],
+      score: total, intensity: sev.tag, current_screen: 'assessment-result'
+    });
+  }
+  goTo('assessment-result');
+}
+function finishAssessment() { goTo('home'); }
+function retakeAssessment() { goTo('assessment-intro'); }
+
+function drawerAuthAction() {
+  if (loggedIn) {
+    sendEvent({ type: 'LOGOUT_USER', current_screen: 'login' });
+    loggedIn = false;
+    currentUser = { name: 'Guest', email: 'Not logged in' };
+    lastAssessment = null;
+    updateProfileUI();
+  }
+  goTo('login');
+}
+function updateProfileUI() {
+  const initial = currentUser.name.charAt(0).toUpperCase();
+  document.getElementById('drawerAvatar').textContent = initial;
+  document.getElementById('drawerName').textContent = currentUser.name;
+  document.getElementById('drawerSub').textContent = loggedIn ? currentUser.email : 'Tap to log in';
+  document.getElementById('drawerAuthBtn').textContent = loggedIn ? 'Log out' : 'Log in / sign up';
+  document.getElementById('profileAvatar').textContent = initial;
+  document.getElementById('profileName').textContent = currentUser.name;
+  document.getElementById('profileEmail').textContent = loggedIn ? currentUser.email : 'Not logged in';
+  document.getElementById('profileAuthBtn').textContent = loggedIn ? 'Log out' : 'Log in';
+  document.getElementById('profileScans').textContent = history.filter(h => h.type === 'Images').length;
+  document.getElementById('profileSaved').textContent = history.length;
+  const statusEl = document.getElementById('profileAssessStatus');
+  const detailEl = document.getElementById('profileAssessDetail');
+  if (lastAssessment) {
+    statusEl.textContent = lastAssessment.tag + ' (' + lastAssessment.score.toFixed(1) + '/7)';
+    statusEl.style.color = lastAssessment.color;
+    detailEl.textContent = lastAssessment.desc;
+  } else {
+    statusEl.textContent = 'Not assessed yet';
+    statusEl.style.color = 'var(--text)';
+    detailEl.textContent = 'Take the quick check to see your result here.';
+  }
+}
+
+function openDrawer() {
+  document.getElementById('drawer').classList.add('open');
+  document.getElementById('drawerBackdrop').classList.add('show');
+  updateProfileUI();
+}
+function closeDrawer() {
+  document.getElementById('drawer').classList.remove('open');
+  document.getElementById('drawerBackdrop').classList.remove('show');
+}
+function drawerGo(name) { goTo(name); }
+
+function quickListen() {
+  if (speaking) { goTo('tts'); return; }
+  toggleSpeech();
+}
+function stopSpeech() {
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  speaking = false; paused = false;
+  clearInterval(ttsTimer);
+  ttsElapsedSec = 0;
+  setFill(0);
+  const el = document.getElementById('ttsElapsed');
+  if (el) el.textContent = '00:00';
+  setPlayIcon(true);
+}
+function syncFont(value) {
+  document.getElementById('fontSelect').value = value;
+  applyReadingStyle();
+  persistPreferences();
+}
+
+function triggerUpload() { goTo('capture'); setTimeout(() => galleryInput.click(), 150); }
+
+async function handleImage(file) {
+  if (!file) return;
+  const url = URL.createObjectURL(file);
+  document.getElementById('capPreview').src = url;
+  document.getElementById('capPreview').style.display = 'block';
+  document.getElementById('capPlaceholder').style.display = 'none';
+  const overlay = document.getElementById('scanOverlay');
+  overlay.classList.add('show');
+  try {
+    const { data } = await Tesseract.recognize(file, 'eng');
+    let text = (data.text || '').trim();
+    if (!text) text = 'No text was detected in this image. Try a clearer, well-lit photo.';
+    currentText = text;
+    document.getElementById('extractedText').textContent = text;
+    document.getElementById('previewBody').textContent = text;
+    document.getElementById('ttsText').textContent = text;
+    history.unshift({ title: text.split('\n')[0].slice(0, 40) || 'Scanned text', text: text, type: 'Images', when: 'Just now', thumb: url });
+    overlay.classList.remove('show');
+    goTo('extracted');
+    applyReadingStyle();
+    if (loggedIn) {
+      sendEvent({ type: 'SAVE_DOCUMENT', title: text.split('\n')[0].slice(0, 60) || 'Scanned text', text: text, current_screen: 'extracted' });
+    } else {
+      showToast('Log in to save this scan to your history');
+    }
+  } catch (err) {
+    overlay.classList.remove('show');
+    showToast('Could not read this image, try another');
+  }
+}
+
+function applyReadingStyle() {
+  const font = document.getElementById('fontSelect').value;
+  const size = document.getElementById('sizeVal').textContent + 'px';
+  const letter = document.getElementById('letterSlider').value + 'px';
+  const line = document.getElementById('lineSlider').value;
+  const box = document.getElementById('previewBox');
+  box.style.fontFamily = font;
+  box.style.fontSize = size;
+  box.style.letterSpacing = letter;
+  box.style.lineHeight = line;
+  box.style.background = readState.bg;
+  box.style.color = readState.color;
+  const card = document.querySelector('.text-card');
+  if (card) { card.style.fontFamily = font; card.style.fontSize = size; card.style.letterSpacing = letter; card.style.lineHeight = line; card.style.background = readState.bg; card.style.color = readState.color; }
+  const qaSel = document.getElementById('qaFontSelect');
+  if (qaSel) qaSel.value = font;
+  const dfl = document.getElementById('defaultFontLabel');
+  if (dfl) dfl.textContent = document.getElementById('fontSelect').selectedOptions[0].text;
+}
+
+function changeSize(delta) {
+  const el = document.getElementById('sizeVal');
+  let v = parseInt(el.textContent) + delta;
+  v = Math.max(14, Math.min(48, v));
+  el.textContent = v;
+  document.getElementById('qaSizeVal').textContent = v;
+  applyReadingStyle();
+  persistPreferences();
+}
+
+function copyText() {
+  navigator.clipboard?.writeText(currentText);
+  showToast('Text copied to clipboard');
+}
+function saveText() {
+  history.unshift({ title: currentText.split('\n')[0].slice(0, 40) || 'Saved text', text: currentText, type: 'Texts', when: 'Just now' });
+  if (loggedIn) {
+    sendEvent({ type: 'SAVE_DOCUMENT', title: currentText.split('\n')[0].slice(0, 60) || 'Saved text', text: currentText, current_screen: 'extracted' });
+    showToast('Saved to your library');
+  } else {
+    showToast('Log in to save this to your account');
+  }
+}
+function downloadText() {
+  const blob = new Blob([currentText], { type: 'text/plain' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'lumiread-text.txt';
+  a.click();
+  showToast('Text file downloaded');
+}
+function printText() {
+  const w = window.open('', '_blank');
+  w.document.write('<pre style="font-family:Atkinson Hyperlegible, sans-serif; font-size:16px; white-space:pre-wrap;">' + currentText.replace(/</g,'&lt;') + '</pre>');
+  w.document.close();
+  w.print();
+}
+function shareText() {
+  if (navigator.share) { navigator.share({ title: 'LumiRead', text: currentText }); }
+  else { navigator.clipboard?.writeText(currentText); showToast('Copied — paste it anywhere to share'); }
+}
+
+let speechRate = 1.0;
+const rates = [0.75, 1.0, 1.25, 1.5];
+let voices = [], voiceIdx = 0;
+function loadVoices() { voices = window.speechSynthesis ? window.speechSynthesis.getVoices().filter(v => v.lang.startsWith('en')) : []; }
+if ('speechSynthesis' in window) { window.speechSynthesis.onvoiceschanged = loadVoices; loadVoices(); }
+
+let ttsTimer = null, ttsElapsedSec = 0, ttsDurationSec = 10;
+
+function estimateDuration(text) {
+  const words = text.trim().split(/\s+/).length;
+  return Math.max(4, (words / (150 * speechRate)) * 60);
+}
+function fmt(t) { const m = Math.floor(t/60); const s = Math.floor(t%60); return (m<10?'0':'')+m+':'+(s<10?'0':'')+s; }
+
+function toggleSpeech() {
+  if (!('speechSynthesis' in window)) { showToast('Text-to-speech is not supported in this browser'); return; }
+  const playIcon = document.getElementById('ttsPlayIcon');
+  const listenIcon = document.getElementById('listenIcon');
+  if (speaking && !paused) {
+    window.speechSynthesis.pause();
+    paused = true;
+    clearInterval(ttsTimer);
+    setPlayIcon(true);
+    return;
+  }
+  if (speaking && paused) {
+    window.speechSynthesis.resume();
+    paused = false;
+    startTimer();
+    setPlayIcon(false);
+    return;
+  }
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(currentText);
+  utter.rate = speechRate;
+  if (voices[voiceIdx]) utter.voice = voices[voiceIdx];
+  utter.onend = () => { speaking = false; paused = false; clearInterval(ttsTimer); setFill(100); setPlayIcon(true); };
+  window.speechSynthesis.speak(utter);
+  speaking = true; paused = false;
+  ttsElapsedSec = 0;
+  ttsDurationSec = estimateDuration(currentText);
+  document.getElementById('ttsTotal').textContent = fmt(ttsDurationSec);
+  startTimer();
+  setPlayIcon(false);
+}
+function setPlayIcon(showPlay) {
+  const pi = document.getElementById('ttsPlayIcon');
+  const li = document.getElementById('listenIcon');
+  if (pi) pi.innerHTML = showPlay ? '<path d="M8 5v14l11-7z"/>' : '<rect x="6" y="5" width="4" height="14"/><rect x="14" y="5" width="4" height="14"/>';
+}
+function startTimer() {
+  clearInterval(ttsTimer);
+  ttsTimer = setInterval(() => {
+    ttsElapsedSec += 0.2;
+    if (ttsElapsedSec >= ttsDurationSec) ttsElapsedSec = ttsDurationSec;
+    setFill((ttsElapsedSec / ttsDurationSec) * 100);
+    document.getElementById('ttsElapsed').textContent = fmt(ttsElapsedSec);
+  }, 200);
+}
+function setFill(pct) {
+  const f = document.getElementById('ttsFill');
+  if (f) f.style.width = pct + '%';
+}
+function skip(sec) {
+  if (!speaking) return;
+  ttsElapsedSec = Math.max(0, Math.min(ttsDurationSec, ttsElapsedSec + sec));
+  const ratio = ttsElapsedSec / ttsDurationSec;
+  const words = currentText.trim().split(/\s+/);
+  const startWord = Math.floor(words.length * ratio);
+  const remaining = words.slice(startWord).join(' ');
+  window.speechSynthesis.cancel();
+  const utter = new SpeechSynthesisUtterance(remaining || currentText);
+  utter.rate = speechRate;
+  if (voices[voiceIdx]) utter.voice = voices[voiceIdx];
+  utter.onend = () => { speaking = false; paused = false; clearInterval(ttsTimer); setFill(100); setPlayIcon(true); };
+  window.speechSynthesis.speak(utter);
+  speaking = true; paused = false;
+  setFill(ratio * 100);
+  setPlayIcon(false);
+}
+function setSpeed() {
+  const i = (rates.indexOf(speechRate) + 1) % rates.length;
+  speechRate = rates[i];
+  document.getElementById('speedLabel').textContent = speechRate.toFixed(2).replace(/0$/,'') + 'x';
+  if (speaking) skip(0);
+}
+function cycleVoice() {
+  if (!voices.length) { showToast('No extra voices found on this device'); return; }
+  voiceIdx = (voiceIdx + 1) % voices.length;
+  document.getElementById('voiceLabel').textContent = voices[voiceIdx].name.split(' ')[0];
+  showToast('Voice: ' + voices[voiceIdx].name);
+  if (speaking) skip(0);
+}
+
+function renderHistory() {
+  const list = document.getElementById('historyList');
+  list.innerHTML = '';
+  const items = history.filter(h => currentFilter === 'All' || h.type === currentFilter);
+  if (!items.length) { list.innerHTML = '<p class="caption" style="margin-top:20px;">Nothing here yet.</p>'; return; }
+  items.forEach(h => {
+    const div = document.createElement('div');
+    div.className = 'hist-item';
+    div.innerHTML = `
+      <div class="hist-thumb">${h.thumb ? `<img src="${h.thumb}" style="width:100%;height:100%;object-fit:cover;border-radius:10px;">` : '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M4 4h6v16H4zM14 4h6v16h-6z"/></svg>'}</div>
+      <div class="hist-body">
+        <div class="hist-title">${h.title}</div>
+        <div class="hist-meta">${h.when}</div>
+        <div class="hist-icons">
+          <button aria-label="Open text"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 7h16M4 12h10M4 17h7"/></svg></button>
+          <button aria-label="Listen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 5 6 9H2v6h4l5 4V5Z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/></svg></button>
+        </div>
+      </div>`;
+    div.onclick = () => { currentText = h.text; document.getElementById('extractedText').textContent = h.text; document.getElementById('previewBody').textContent = h.text; document.getElementById('ttsText').textContent = h.text; goTo('extracted'); };
+    list.appendChild(div);
+  });
+}
+function filterHistory(f, el) {
+  currentFilter = f;
+  document.querySelectorAll('.filt').forEach(b => b.classList.remove('active'));
+  el.classList.add('active');
+  renderHistory();
+}
+
+function toggleMode() {
+  const dark = document.body.getAttribute('data-mode') === 'dark';
+  document.body.setAttribute('data-mode', dark ? 'light' : 'dark');
+  document.getElementById('darkToggle').classList.toggle('on', !dark);
+  persistPreferences();
+}
+
+function showToast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), 1900);
+}
+
+function initFromState() {
+  const state = window.__LUMIREAD_STATE__ || {};
+  const u = state.user || {};
+  loggedIn = !!u.loggedIn;
+  currentUser = { name: u.name || 'Guest', email: u.email || 'Not logged in' };
+
+  if (u.assessment && typeof u.assessment.score === 'number') {
+    const sev = severityFor(u.assessment.score);
+    lastAssessment = { score: u.assessment.score, tag: sev.tag, color: sev.color, desc: sev.desc };
+  } else {
+    lastAssessment = null;
+  }
+
+  if (state.preferences) {
+    const p = state.preferences;
+    const fontSel = document.getElementById('fontSelect');
+    if (p.font_family && [...fontSel.options].some(o => o.value === p.font_family)) fontSel.value = p.font_family;
+    if (p.font_size) {
+      document.getElementById('sizeVal').textContent = p.font_size;
+      document.getElementById('qaSizeVal').textContent = p.font_size;
+    }
+    if (p.line_spacing) document.getElementById('lineSlider').value = p.line_spacing;
+    if (p.letter_spacing !== undefined && p.letter_spacing !== null) document.getElementById('letterSlider').value = p.letter_spacing;
+    if (p.text_color) { const i = textColors.indexOf(p.text_color); if (i > -1) { readState.colorIdx = i; readState.color = p.text_color; } }
+    if (p.background_color) { const i = bgColors.indexOf(p.background_color); if (i > -1) { readState.bgIdx = i; readState.bg = p.background_color; } }
+    if (p.dark_mode) {
+      document.body.setAttribute('data-mode', 'dark');
+      document.getElementById('darkToggle').classList.add('on');
+    }
+  }
+
+  if (Array.isArray(state.history)) {
+    history = state.history.map(h => ({ title: h.title, text: h.full_text || h.text, type: 'Images', when: h.date || 'Saved' }));
+  }
+
+  buildSwatches();
+  applyReadingStyle();
+  updateProfileUI();
+
+  const target = state.current_screen || 'login';
+  goTo(document.getElementById('screen-' + target) ? target : 'login');
+}
+
+document.getElementById('qaFontSelect').innerHTML = document.getElementById('fontSelect').innerHTML;
+window.__lumiApplyState = initFromState;
+window.__lumiReadyForRender = true;
+if (window.__pendingRenderState) {
+  window.__pendingRenderState = false;
+  initFromState();
+}
+notifyStreamlitHeight();
+</script>
+
+</body>
+</html>

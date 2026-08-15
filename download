@@ -1,0 +1,14 @@
+# Local database (regenerated automatically by init_db() on first run)
+dyslexia_app.db
+*.db-journal
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# OS / editor cruft
+.DS_Store
+.vscode/
+.idea/
